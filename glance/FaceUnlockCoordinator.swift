@@ -9,11 +9,10 @@
 
 import Foundation
 import CoreGraphics
-import Observation
+import Combine
 
-@Observable
 @MainActor
-final class FaceUnlockCoordinator {
+final class FaceUnlockCoordinator: ObservableObject {
     private let pocController: POCController
     /// Places gate — when it says no, Face Unlock behaves as if switched off: no notch, no camera, nothing typed.
     let placesMonitor: PlacesMonitor
@@ -22,7 +21,7 @@ final class FaceUnlockCoordinator {
     let pipeline = FaceRecognitionPipeline()
 
     /// Persisted via GlanceSettings. Setting to false cancels any in-flight scan and disarms the overlay immediately.
-    var isEnabled: Bool {
+    @Published var isEnabled: Bool {
         didSet {
             GlanceSettings.shared.isFaceUnlockEnabled = isEnabled
             if !isEnabled { disarmOverlay() }
@@ -30,7 +29,7 @@ final class FaceUnlockCoordinator {
     }
 
     /// Kept independent from Face Lab's own `threshold` so tuning the debug tool never silently changes the real unlock gate.
-    var matchThreshold: Float {
+    @Published var matchThreshold: Float {
         didSet { GlanceSettings.shared.matchThreshold = matchThreshold }
     }
     /// Shares its setting with NotchOverlayController's scanning timeout, so the background loop stops in step with the UI collapsing.
@@ -42,23 +41,23 @@ final class FaceUnlockCoordinator {
     /// frames before giving the failure animation.
     private let wrongFaceGraceDuration: Duration = .seconds(2)
 
-    private(set) var statusMessage = "Idle"
-    private(set) var lastOutcome: String?
+    @Published private(set) var statusMessage = "Idle"
+    @Published private(set) var lastOutcome: String?
 
-    private var hasArmedForCurrentLock = false
+    @Published private var hasArmedForCurrentLock = false
     /// The current arm is the Places "paused here" notice, not a face-unlock arm — so the gate opening must replace it.
-    private var isShowingPlacesNotice = false
+    @Published private var isShowingPlacesNotice = false
     /// One-shot per lock session — an auto-retry that could itself auto-retry would loop the camera for the whole lock session.
-    private var hasAutoRetriedForCurrentLock = false
-    private var scanTask: Task<Void, Never>?
+    @Published private var hasAutoRetriedForCurrentLock = false
+    @Published private var scanTask: Task<Void, Never>?
     /// Bumped by every `startScanCycle()`; a cycle bails once superseded (see `runScanCycle(generation:)`).
-    private var scanGeneration = 0
+    @Published private var scanGeneration = 0
     /// When the last scan cycle was armed — collapses a single wake into a single arm (see `.wake` branch of `evaluateTrigger`).
-    private var lastArmedAt: ContinuousClock.Instant?
+    @Published private var lastArmedAt: ContinuousClock.Instant?
     /// One lid-open fires several wake signals within a few hundred ms of each other; anything in this window counts as the same wake.
     private let rearmDebounce: Duration = .seconds(2)
     /// Held separately from `scanTask` since it's scheduled from inside the scan task it follows — reusing `scanTask` would self-cancel it.
-    private var autoRetryTask: Task<Void, Never>?
+    @Published private var autoRetryTask: Task<Void, Never>?
     /// Gap between headless auto-retries, just to keep the camera from restarting in a tight loop.
     private let headlessRetryDelay: Duration = .seconds(1)
 
@@ -68,7 +67,7 @@ final class FaceUnlockCoordinator {
     /// Reads the space key on the lock screen for the "On space" trigger; only runs while locked + opted in.
     private let spaceKeyMonitor = SpaceKeyMonitor()
     /// The fallback treats any keyDown as space, so turn off space monitor when unlocked.
-    private var suppressSpaceMonitorUntilUnlocked = false
+    @Published private var suppressSpaceMonitorUntilUnlocked = false
 
     init(pocController: POCController, placesMonitor: PlacesMonitor) {
         self.pocController = pocController
@@ -84,12 +83,13 @@ final class FaceUnlockCoordinator {
     /// waking somewhere new. Closing it tears down anything already showing, then re-evaluates so the Places notice (if
     /// turned on) takes its place. Either way the one-shot arm guard is cleared, since what was armed no longer applies.
     private func observePlacesGate() {
-        withObservationTracking {
-            _ = placesMonitor.allowsUnlock
-        } onChange: { [weak self] in
+        let wasAllowed = placesMonitor.allowsUnlock
+        observeOnce([placesMonitor.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                     GlanceSettings.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher()]) { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.observePlacesGate()
+                guard self.placesMonitor.allowsUnlock != wasAllowed else { return }
                 if !self.placesMonitor.allowsUnlock || self.isShowingPlacesNotice {
                     self.disarmOverlay()
                 }
@@ -101,13 +101,8 @@ final class FaceUnlockCoordinator {
 
     /// Re-subscribes on every change — `withObservationTracking` only fires once per registration.
     private func observeLockAndWakeEvents() {
-        withObservationTracking {
-            _ = lockMonitor.isScreenLocked
-            _ = lockMonitor.wakeEventCount
-            _ = lockMonitor.isSleeping
-            // Also tracked so screensaver-stop and display-only wakes still wake this up.
-            _ = lockMonitor.eventCount
-        } onChange: { [weak self] in
+        observeOnce([lockMonitor.$isScreenLocked.changes, lockMonitor.$wakeEventCount.changes,
+                     lockMonitor.$isSleeping.changes, lockMonitor.$eventCount.changes]) { [weak self] in
             Task { @MainActor [weak self] in
                 self?.observeLockAndWakeEvents()
                 // Brief settle delay: CGSession's reported state can lag the true state right after wake.

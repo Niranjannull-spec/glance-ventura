@@ -17,8 +17,9 @@
 
 import SwiftUI
 
+@MainActor
 struct SettingsEasterEggLayer: View {
-    let pager: SettingsPagerModel
+    @ObservedObject var pager: SettingsPagerModel
     @State private var bursts: [IconBurst] = []
 
     private static let maxConcurrentBursts = 3
@@ -87,8 +88,9 @@ struct SettingsEasterEggLayer: View {
 /// The glance mark poking out of the window's left or right edge while the
 /// pull winds up: it slides further in, grows, and — past halfway — starts to
 /// tremble, harder and harder, like it's about to burst.
+@MainActor
 private struct EasterEggPeek: View {
-    let pager: SettingsPagerModel
+    @ObservedObject var pager: SettingsPagerModel
     let edge: HorizontalEdge
 
     static let iconSize: CGFloat = 34
@@ -181,6 +183,7 @@ private struct IconBurst: Identifiable {
     }
 }
 
+@MainActor
 private struct IconBurstCanvas: View {
     let bursts: [IconBurst]
 

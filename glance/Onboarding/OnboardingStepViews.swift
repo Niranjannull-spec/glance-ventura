@@ -11,8 +11,9 @@ import AppKit
 
 // MARK: - 1. Intro
 
+@MainActor
 struct IntroStepView: View {
-    let controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -45,6 +46,7 @@ struct IntroStepView: View {
     }
 }
 
+@MainActor
 private struct GlanceLogoView: View {
     var body: some View {
         // Video already bakes in its own white rounded-card background — no extra chrome needed.
@@ -54,8 +56,9 @@ private struct GlanceLogoView: View {
 
 // MARK: - 2. Permissions
 
+@MainActor
 struct PermissionsStepView: View {
-    let controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -97,8 +100,9 @@ struct PermissionsStepView: View {
 
 // MARK: - 3. Security notice
 
+@MainActor
 struct SecurityNoticeStepView: View {
-    let controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -145,8 +149,9 @@ struct SecurityNoticeStepView: View {
 
 // MARK: - 4. Pre set-up
 
+@MainActor
 struct PreSetupStepView: View {
-    let controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
 
     var body: some View {
         VStack(spacing: 2) {
@@ -185,6 +190,7 @@ struct PreSetupStepView: View {
     }
 }
 
+@MainActor
 private struct UnlockGlyphView: View {
     var body: some View {
         LoopingVideoView(resourceName: "idleanimation")
@@ -193,8 +199,9 @@ private struct UnlockGlyphView: View {
 
 // MARK: - 5. Select camera
 
+@MainActor
 struct SelectCameraStepView: View {
-    let controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -242,8 +249,9 @@ struct SelectCameraStepView: View {
 
 // MARK: - 6-8. Guided enrollment (camera + tick ring + camera-complete)
 
+@MainActor
 struct EnrollStepView: View {
-    let controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
     @Environment(\.notchPanelStyle) private var style
     @State private var hasAppeared = false
 
@@ -403,6 +411,7 @@ struct EnrollStepView: View {
 }
 
 /// Blur + fade as one transition state, for views that should arrive and leave soft.
+@MainActor
 private struct BlurFade: ViewModifier {
     let radius: CGFloat
     let opacity: Double
@@ -412,6 +421,7 @@ private struct BlurFade: ViewModifier {
     }
 }
 
+@MainActor
 private struct EnrollmentCloseButton: View {
     let action: () -> Void
     @State private var isHovering = false
@@ -433,13 +443,13 @@ private struct EnrollmentCloseButton: View {
     }
 }
 
+@MainActor
 private struct EnrollmentTooFarChevron: View {
     var body: some View {
         Image(systemName: "chevron.up.2")
             .font(.system(size: OnboardingMetrics.enrollTooFarChevronSize, weight: .semibold))
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.45), radius: 6, y: 1)
-            .symbolEffect(.bounce.up.byLayer, options: .repeating)
             .accessibilityHidden(true)
     }
 }
@@ -448,8 +458,9 @@ private struct EnrollmentTooFarChevron: View {
 
 /// Asks who was just captured — for a recapture, pre-filled with the existing name so
 /// this doubles as rename.
+@MainActor
 struct NameStepView: View {
-    @Bindable var controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
 
     private var trimmedName: String {
         controller.pendingName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -498,8 +509,9 @@ struct NameStepView: View {
 
 // MARK: - 10. Password
 
+@MainActor
 struct PasswordStepView: View {
-    let controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
 
     @State private var password = ""
 
@@ -555,8 +567,9 @@ struct PasswordStepView: View {
 /// Picks the liveness strength right after setup is saved. Writes straight through to
 /// `GlanceSettings`, so whatever is selected when the user continues (or quits) is the
 /// setting.
+@MainActor
 struct LivenessStepView: View {
-    let controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -595,8 +608,9 @@ struct LivenessStepView: View {
 
 /// Settings' `LivenessModePicker` tiles plus an "Off" tile. Off is the same switch as
 /// Settings' "Liveness detection" toggle; Light/Heavy also turn that switch back on.
+@MainActor
 private struct OnboardingLivenessPicker: View {
-    @Bindable private var settings = GlanceSettings.shared
+    @ObservedObject private var settings = GlanceSettings.shared
 
     private enum Option: CaseIterable, Identifiable {
         case off, light, heavy
@@ -669,9 +683,11 @@ private struct OnboardingLivenessPicker: View {
 
 /// Picks the unlock animation. Each tap saves the setting and plays that style's real
 /// scan → unlock cycle in the notch, which then hands the panel back to this step.
+@MainActor
 struct AnimationStyleStepView: View {
-    let controller: OnboardingController
-    @Bindable private var settings = GlanceSettings.shared
+    @ObservedObject private var observedNotchOverlayController = NotchOverlayController.shared
+    @ObservedObject var controller: OnboardingController
+    @ObservedObject private var settings = GlanceSettings.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -736,9 +752,10 @@ struct AnimationStyleStepView: View {
 
 // MARK: - 13. Triggers
 
+@MainActor
 struct TriggersStepView: View {
-    let controller: OnboardingController
-    @Bindable private var settings = GlanceSettings.shared
+    @ObservedObject var controller: OnboardingController
+    @ObservedObject private var settings = GlanceSettings.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -796,6 +813,7 @@ extension View {
 
 // MARK: - 14. Complete
 
+@MainActor
 struct CompleteStepView: View {
     var body: some View {
         HStack(spacing: 12) {

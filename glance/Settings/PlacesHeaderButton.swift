@@ -8,8 +8,9 @@
 
 import SwiftUI
 
+@MainActor
 struct PlacesHeaderButton: View {
-    var placesMonitor: PlacesMonitor
+    @ObservedObject var placesMonitor: PlacesMonitor
     let action: () -> Void
 
     var body: some View {
@@ -17,7 +18,7 @@ struct PlacesHeaderButton: View {
             HStack(spacing: 7) {
                 Image(systemName: isTrusted ? "location.fill" : "location.slash.fill")
                     .font(.system(size: 12))
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(.opacity)
 
                 Text(Self.shortened(label))
                     .font(SettingsMetrics.headerButtonFont)

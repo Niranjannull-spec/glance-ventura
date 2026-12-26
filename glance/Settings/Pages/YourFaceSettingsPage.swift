@@ -9,9 +9,11 @@
 
 import SwiftUI
 
+@MainActor
 struct YourFaceSettingsPage: View {
-    let environment: AppEnvironment
-    @Bindable private var store = FaceEnrollmentStore.shared
+    @ObservedObject private var observedNotchOverlayController = NotchOverlayController.shared
+    @ObservedObject var environment: AppEnvironment
+    @ObservedObject private var store = FaceEnrollmentStore.shared
 
     @State private var sessionError: String?
     @State private var isUnlocking = false
@@ -262,6 +264,7 @@ struct YourFaceSettingsPage: View {
 /// One enrolled person: name pill and switch on the first line, quality
 /// read-out and actions on the second. Built from `SettingsGroup` and the
 /// shared row tokens so it matches every other settings page.
+@MainActor
 private struct IdentityCard: View {
     let identity: FaceIdentity
     let isStale: Bool
@@ -356,6 +359,7 @@ private struct IdentityCard: View {
 /// One tick per stored sample, colored by its band. Reads left-to-right in
 /// capture order (not sorted by score) so a run of red points at the pose
 /// that actually went badly.
+@MainActor
 private struct QualityTickStrip: View {
     let samples: [FaceSample]
 
@@ -397,6 +401,7 @@ private struct QualityTickStrip: View {
 /// Neutral capsule button matching the card's inner pills. Deliberately not
 /// `SettingsPrimaryButton`: this sits next to a destructive action and
 /// shouldn't read as the accent CTA.
+@MainActor
 private struct PillActionButton: View {
     let title: String
     let action: () -> Void
@@ -419,6 +424,7 @@ private struct PillActionButton: View {
 }
 
 /// The circular icon twin of `PillActionButton`, for the delete control.
+@MainActor
 private struct PillIconButton: View {
     let systemImage: String
     let action: () -> Void

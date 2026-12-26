@@ -6,9 +6,10 @@
 import SwiftUI
 import AppKit
 
+@MainActor
 struct AboutSettingsPage: View {
-    @Bindable var updater: UpdaterController
-    let environment: AppEnvironment
+    @ObservedObject var updater: UpdaterController
+    @ObservedObject var environment: AppEnvironment
 
     /// Secret-tap state for revealing the Debug/Face Lab sidebar section —
     /// see `AppEnvironment.isDebugSectionRevealed`. A pause over a second
@@ -140,6 +141,7 @@ private struct Credit {
 }
 
 /// The whole row opens the project's page, with an outbound arrow marking it as a link.
+@MainActor
 private struct CreditRow: View {
     let credit: Credit
 
@@ -199,6 +201,7 @@ extension View {
 /// each, wearing the matching tab's icon — then Go back beside a red Clear.
 /// Deliberately no default-action shortcut, so Return can't wipe everything
 /// by reflex.
+@MainActor
 private struct ClearAllDataPopup: View {
     let onCancel: () -> Void
     let onConfirm: () -> Void
@@ -256,6 +259,7 @@ private extension ClearAllDataPopup {
 /// An SF Symbol that draws itself on (SF Symbols 7's Draw On) once it's on
 /// screen. Fresh state each time the popup opens, so it redraws every time.
 /// Before macOS 26 it's simply shown.
+@MainActor
 private struct DrawOnSymbol: View {
     let name: String
 
@@ -265,7 +269,6 @@ private struct DrawOnSymbol: View {
         if #available(macOS 26.0, *) {
             Image(systemName: name)
                 // Active = not yet drawn; turning it off plays the draw.
-                .symbolEffect(.drawOn, isActive: !isDrawn)
                 .task {
                     // Lets the card's scale-up mostly settle first, so the
                     // stroke isn't half over before the popup is readable.
@@ -281,6 +284,7 @@ private struct DrawOnSymbol: View {
 
 /// One thing "Clear" removes: its tab's glyph over a short label, on a
 /// row-styled tile.
+@MainActor
 private struct ClearedDataTile: View {
     let icon: SettingsTabIcon
     let title: String

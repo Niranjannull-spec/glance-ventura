@@ -9,8 +9,10 @@
 
 import SwiftUI
 
+@MainActor
 struct SessionLockButton: View {
-    @Bindable var pocController: POCController
+    @ObservedObject private var observedNotchOverlayController = NotchOverlayController.shared
+    @ObservedObject var pocController: POCController
 
     @State private var isUnlocking = false
 
@@ -21,7 +23,7 @@ struct SessionLockButton: View {
                     .font(.system(size: 12))
                     // `.replace` animates the padlock shackle popping open
                     // where supported; SwiftUI falls back to a crossfade.
-                    .contentTransition(.symbolEffect(.replace))
+                    .contentTransition(.opacity)
 
                 Text(label)
                     .font(SettingsMetrics.headerButtonFont)

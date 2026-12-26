@@ -5,10 +5,12 @@
 
 import SwiftUI
 
+@MainActor
 struct RecognitionSettingsPage: View {
-    @Bindable var coordinator: FaceUnlockCoordinator
-    @Bindable var pocController: POCController
-    @Bindable private var settings = GlanceSettings.shared
+    @ObservedObject private var observedNotchOverlayController = NotchOverlayController.shared
+    @ObservedObject var coordinator: FaceUnlockCoordinator
+    @ObservedObject var pocController: POCController
+    @ObservedObject private var settings = GlanceSettings.shared
 
     @State private var isUnlocking = false
     @State private var isPreviewingEdgeLight = false
@@ -158,7 +160,7 @@ struct RecognitionSettingsPage: View {
             Image(systemName: isPreviewingEdgeLight ? "eye.fill" : "eye")
                 .font(.system(size: 13, weight: .regular))
                 .foregroundStyle(isPreviewingEdgeLight ? GlanceTheme.accent : SettingsMetrics.textTertiary)
-                .contentTransition(.symbolEffect(.replace))
+                .contentTransition(.opacity)
         }
         .buttonStyle(.plain)
         .disabled(isPreviewingEdgeLight)

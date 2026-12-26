@@ -16,5 +16,12 @@ enum NotchPanelStyle {
 }
 
 extension EnvironmentValues {
-    @Entry var notchPanelStyle: NotchPanelStyle = .notch
+    var notchPanelStyle: NotchPanelStyle {
+        get { self[NotchPanelStyleKey.self] }
+        set { self[NotchPanelStyleKey.self] = newValue }
+    }
+}
+
+private struct NotchPanelStyleKey: EnvironmentKey {
+    static let defaultValue = NotchPanelStyle.notch
 }

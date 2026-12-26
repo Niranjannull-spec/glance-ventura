@@ -11,6 +11,7 @@ import AppKit
 enum GlanceDataReset {
     /// Relaunching rather than resetting in place: settings, the coordinator, Places, the status item and the updater all
     /// read their state once at launch, so a new process is the only way to be sure nothing keeps an old value around.
+    @MainActor
     static func clearAllDataAndRelaunch() {
         // Faces first — same order as removing the password, which drops the session key the store is encrypted under.
         FaceEnrollmentStore.shared.deleteAll()

@@ -5,9 +5,12 @@
 
 import SwiftUI
 
+@MainActor
 struct PasswordSettingsPage: View {
-    @Bindable var pocController: POCController
-    @Bindable private var settings = GlanceSettings.shared
+    @ObservedObject private var observedFaceEnrollmentStore = FaceEnrollmentStore.shared
+    @ObservedObject private var observedNotchOverlayController = NotchOverlayController.shared
+    @ObservedObject var pocController: POCController
+    @ObservedObject private var settings = GlanceSettings.shared
 
     @State private var isUnlocking = false
     @State private var sessionError: String?

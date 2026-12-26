@@ -9,6 +9,7 @@
 
 import SwiftUI
 
+@MainActor
 struct PlacesNoticeView: View {
     /// Flipped by the caller shortly after each expansion, so the slash animates in every time the notice shows.
     let isCrossedOut: Bool
@@ -33,7 +34,7 @@ struct PlacesNoticeView: View {
                 .font(.system(size: iconSize, weight: .semibold))
                 .foregroundStyle(GlanceTheme.textPrimary)
                 // Explicit `.animation`: the flip isn't made inside an animation transaction.
-                .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
+                .contentTransition(.opacity)
                 .animation(.smooth(duration: NotchGeometry.minimalLockAnimationDuration), value: isCrossedOut)
                 .frame(width: slotWidth)
         }

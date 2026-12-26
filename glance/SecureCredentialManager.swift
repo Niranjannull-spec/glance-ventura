@@ -48,10 +48,10 @@ enum SecureCredentialManager {
     // MARK: - Session state (thread-safe via NSLock)
 
     nonisolated private static let sessionLock = NSLock()
-    nonisolated(unsafe) private static var _cachedKey: SymmetricKey?
+    private static var _cachedKey: SymmetricKey?
     /// Last unlock or successful `readPassword` — what `SessionAutoLocker` compares against the idle limit. Guarded by
     /// `sessionLock` alongside the key so the two can never be observed out of step.
-    nonisolated(unsafe) private static var _lastActivityAt: Date?
+    private static var _lastActivityAt: Date?
 
     nonisolated static var isSessionUnlocked: Bool {
         sessionLock.lock(); defer { sessionLock.unlock() }
@@ -147,12 +147,9 @@ enum SecureCredentialManager {
         }
 
         let key = SymmetricKey(size: .bits256)
-        let access = try KeychainManager.makeUserPresenceAccessControl()
-        try KeychainManager.save(
-            account: sessionKeyAccount,
-            data: key.withUnsafeBytes { Data($0) },
-            accessControl: access
-        )
+        // Ventura port: user-presence keychain items need a signing entitlement a local build can't have, so the key is a
+        // plain login-keychain item. The password prompt above is enforced by the app only, not by the keychain.
+        try KeychainManager.save(account: sessionKeyAccount, data: key.withUnsafeBytes { Data($0) })
 
         // Read back through the gated path rather than trusting the write — proves the item is really readable with this
         // authentication. Reuses `context`, so no second prompt.
@@ -178,7 +175,7 @@ enum SecureCredentialManager {
         return _sessionKeyMissing
     }
 
-    nonisolated(unsafe) private static var _sessionKeyMissing = false
+    private static var _sessionKeyMissing = false
 
     nonisolated private static func setSessionKeyMissing(_ missing: Bool) {
         sessionLock.lock(); defer { sessionLock.unlock() }

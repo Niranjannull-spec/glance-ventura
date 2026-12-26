@@ -32,24 +32,31 @@ struct HeaderTrailingActionKey: PreferenceKey {
     }
 }
 
+@MainActor
 struct SettingsWindowView: View {
-    let environment: AppEnvironment
-    @State private var pager = SettingsPagerModel()
+    @ObservedObject private var observedGlanceSettings = GlanceSettings.shared
+    @ObservedObject var environment: AppEnvironment
+    @ObservedObject private var placesMonitor: PlacesMonitor
+    @StateObject private var pager = SettingsPagerModel()
     @State private var headerTrailingAction: HeaderAction?
     /// A page's popup is up (see SettingsPopup): fades the window out behind it.
     @State private var isPopupShown = false
-    @Environment(\.dismissWindow) private var dismissWindow
-
+    
     /// Defense-in-depth, not the primary gate: Settings is `.suppressed` at
     /// launch and `AppDelegate.revealSettingsWindow()` refuses to open it
     /// while onboarding is incomplete. A real user should never hit this
     /// branch, only a blank frame before `dismissWindow` closes it.
+    init(environment: AppEnvironment) {
+        self.environment = environment
+        placesMonitor = environment.placesMonitor
+    }
+
     var body: some View {
         if GlanceSettings.shared.hasCompletedOnboarding {
             settingsContent
         } else {
             Color.clear
-                .onAppear { dismissWindow(id: "settings") }
+                .onAppear { NSApp.windows.filter { $0.canBecomeMain }.forEach { $0.close() } }
         }
     }
 
@@ -176,8 +183,9 @@ struct SettingsWindowView: View {
 
 /// Reads the pager's live state in its own body, so only the tab bar — not
 /// the whole window — re-renders on every frame of a swipe.
+@MainActor
 private struct SettingsPagerTabBar: View {
-    let pager: SettingsPagerModel
+    @ObservedObject var pager: SettingsPagerModel
     let isDebugSectionRevealed: Bool
 
     var body: some View {
@@ -199,9 +207,10 @@ private struct SettingsPagerTabBar: View {
 /// Its inputs are just the tab and a stable environment reference, so
 /// SwiftUI skips re-evaluating page bodies while the pager re-renders
 /// positions every frame.
+@MainActor
 private struct SettingsPageScroll: View {
     let tab: SettingsTab
-    let environment: AppEnvironment
+    @ObservedObject var environment: AppEnvironment
     /// Set by a page via `SettingsLightSweepKey` (Places' "Turn on" intro).
     @State private var showsLightSweep = false
 
@@ -270,6 +279,7 @@ private struct SettingsPageScroll: View {
 /// Core ML pipeline alive for the app's entire background lifetime wastes a
 /// substantial amount of memory. Create it only when that tab is selected and
 /// release it again as soon as the user leaves.
+@MainActor
 private struct LazyFaceLabPage: View {
     @State private var controller: FaceLabController?
 

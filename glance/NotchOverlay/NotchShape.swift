@@ -176,30 +176,6 @@ private enum ContinuousCorner {
     }
 }
 
-#Preview("Notch") {
-    NotchShape(topRadius: 16, bottomRadius: 65)
-        .frame(width: 380, height: 260)
-        .padding(20)
-}
 
-#Preview("Notch — closed") {
-    NotchShape(topRadius: 8, bottomRadius: 12)
-        .frame(width: 200, height: 32)
-        .padding(20)
-}
 
-#Preview("Pill — collapsed") {
-    NotchShape(topRadius: 16, bottomRadius: 16, style: .pill)
-        .frame(width: NotchGeometry.pillClosedSize.width, height: NotchGeometry.pillClosedSize.height)
-        .padding(20)
-}
 
-#Preview("Pill — expanded") {
-    NotchShape(
-        topRadius: NotchGeometry.pillOpenCornerRadius,
-        bottomRadius: NotchGeometry.pillOpenCornerRadius,
-        style: .pill
-    )
-    .frame(width: 380, height: 220)
-    .padding(20)
-}

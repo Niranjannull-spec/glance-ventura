@@ -32,11 +32,11 @@ enum ArcFaceEmbedderError: LocalizedError {
     }
 }
 
-nonisolated final class ArcFaceEmbedder: FaceEmbedder, @unchecked Sendable {
-    nonisolated let name = "ArcFace (w600k_mbf)"
-    nonisolated let modelIdentifier = "arcface-w600k_mbf-v1"
-    nonisolated let embeddingDimension = 512
-    nonisolated let requiresAlignment = true
+final class ArcFaceEmbedder: FaceEmbedder, @unchecked Sendable {
+    let name = "ArcFace (w600k_mbf)"
+    let modelIdentifier = "arcface-w600k_mbf-v1"
+    let embeddingDimension = 512
+    let requiresAlignment = true
 
     private static let inputSize = FaceAligner.outputSize
     private static let inputName = "input_image"
@@ -71,11 +71,8 @@ nonisolated final class ArcFaceEmbedder: FaceEmbedder, @unchecked Sendable {
     /// competed with the window server for the same frame deadlines. Macs without one (Intel) keep `.all`, since CPU-only
     /// inference there would slow recognition down.
     private static var preferredComputeUnits: MLComputeUnits {
-        let hasNeuralEngine = MLModel.availableComputeDevices.contains { device in
-            if case .neuralEngine = device { return true }
-            return false
-        }
-        return hasNeuralEngine ? .cpuAndNeuralEngine : .all
+        // Ventura port: no Neural Engine on Intel, and patched GPU drivers are a risk, so stay on the CPU.
+        .cpuOnly
     }
 
     /// Both names are checked in case the file was added under a different name.

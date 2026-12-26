@@ -10,8 +10,9 @@
 //  template, but nothing here triggers an unlock.
 //
 
+import os
 import Foundation
-import Observation
+import Combine
 import AVFoundation
 import AppKit
 import SwiftUI
@@ -118,18 +119,17 @@ enum CameraPermissionState {
     case denied
 }
 
-@Observable
 @MainActor
-final class OnboardingController {
+final class OnboardingController: ObservableObject {
     let camera = CameraManager()
     let pipeline = FaceRecognitionPipeline()
-    private let store = FaceEnrollmentStore.shared
+    @ObservedObject private var store = FaceEnrollmentStore.shared
     private let sweepWindow = IntroSweepWindowController()
 
     /// Persists the resume point for a true first-run flow on every step change, so
     /// `AppDelegate` can drop a relaunched, mid-onboarding user back where they left off.
     /// Settings-triggered flows never touch this.
-    private(set) var step: OnboardingStep = .intro {
+    @Published private(set) var step: OnboardingStep = .intro {
         didSet {
             guard isFirstRunFlow else { return }
             if step == .complete {
@@ -148,7 +148,7 @@ final class OnboardingController {
     /// Fires exactly once, after the "You're all set" screen dismisses — either the true
     /// first-run flow (so `AppDelegate` can open Settings only once onboarding UI is gone)
     /// or the standalone post-update notice (so it can resume startup). `nil` otherwise.
-    var onFirstRunComplete: (() -> Void)?
+    @Published var onFirstRunComplete: (() -> Void)?
 
     /// True when started by `startEnrollmentOnly()` — shows only the guided pose-capture
     /// step and saves samples directly instead of continuing to the password step.
@@ -171,7 +171,7 @@ final class OnboardingController {
     /// Whether the intro's one-time light sweep already played this session. Lives here
     /// rather than as `@State` on `IntroStepView` because that view is torn down and
     /// recreated whenever navigation leaves and returns to `.intro`.
-    private var hasPlayedIntroSweep = false
+    @Published private var hasPlayedIntroSweep = false
 
     /// Plays the intro screen's one-time light sweep — ribbons pouring out of the notch
     /// (`IntroNotchSweep`) — full-screen in its own click-through panel. No-op after the first call this session.
@@ -202,7 +202,7 @@ final class OnboardingController {
     ///
     /// Persisted for the first-run flow, so a user who quits after going Back and restarts
     /// enrollment from `.preSetup` still overwrites that face (see `startFlow`).
-    private var committedIdentityID: UUID? {
+    @Published private var committedIdentityID: UUID? {
         didSet {
             guard isFirstRunFlow else { return }
             GlanceSettings.shared.onboardingSavedFaceID = committedIdentityID
@@ -215,7 +215,7 @@ final class OnboardingController {
     enum NavDirection { case forward, backward }
     /// Which way the step just changed — read by OnboardingNotchView to
     /// pick the scroll direction for the blur transition.
-    private(set) var navDirection: NavDirection = .forward
+    @Published private(set) var navDirection: NavDirection = .forward
 
     /// Entry point used by Face Lab's "Start Onboarding" button, and by `AppDelegate` at
     /// first launch and whenever the user tries to reach Settings before onboarding is done.
@@ -332,17 +332,18 @@ final class OnboardingController {
 
     // MARK: - Permissions
 
-    private(set) var accessibilityGranted = false
-    private(set) var cameraPermission: CameraPermissionState = .notDetermined
+    @Published private(set) var accessibilityGranted = false
+    @Published private(set) var cameraPermission: CameraPermissionState = .notDetermined
     var bothPermissionsGranted: Bool { accessibilityGranted && cameraPermission == .granted }
 
-    private var permissionsPollTask: Task<Void, Never>?
+    @Published private var permissionsPollTask: Task<Void, Never>?
 
     // MARK: - Enrollment
 
     /// 9 buckets x 2 samples = 18 total — the same composition the match threshold was
     /// calibrated against, so the averaged template keeps the same shape.
     private let samplesPerPose = 2
+    private static let enrollLog = Logger(subsystem: "com.jonathan.glance", category: "enroll")
     /// Permissive floor for Vision's capture-quality score (no fixed universal cutoff) —
     /// better to accept a mediocre sample than stall the whole flow. Vision's score
     /// already penalises motion blur, which is what lets steadiness replace a hold timer.
@@ -399,18 +400,18 @@ final class OnboardingController {
     /// Head angular speed (rad/s) above which a frame is treated as mid-motion.
     private let maxSteadySpeed: Float = 0.8
     /// Frames further apart than this can't measure speed reliably.
-    private let maxSpeedSampleGap: Duration = .milliseconds(300)
+    private let maxSpeedSampleGap: Duration = .milliseconds(1200) // Ventura port: slow Intel frames
     /// Best-of window: while a sector keeps producing good frames, wait this long and keep
     /// the sharpest one, rather than taking the first frame that qualifies.
     private let bestOfWindow: Duration = .milliseconds(250)
     /// A window must see at least this many qualifying frames over at least `minimumDwell`
     /// before it can become a sample — one noisy frame (common when the face is small and
     /// far away) is never enough on its own.
-    private let minimumDwellFrames = 3
+    private let minimumDwellFrames = 2
     private let minimumDwell: Duration = .milliseconds(150)
     /// Head angles are the median of this many recent frames, which removes single-frame
     /// spikes from Vision's pose estimate without adding noticeable lag.
-    private let poseSmoothingFrames = 5
+    private let poseSmoothingFrames = 3
     /// Minimum spacing between two samples in the same bucket, so the pair isn't two
     /// near-identical consecutive frames.
     private let sameBucketSpacing: Duration = .milliseconds(200)
@@ -423,19 +424,19 @@ final class OnboardingController {
     private let stallTimeout: Duration = .seconds(12)
     private let stallRelaxFactor: Float = 0.85
 
-    private(set) var faceDetected = false
-    private(set) var currentYaw: Float?
-    private(set) var currentPitch: Float?
+    @Published private(set) var faceDetected = false
+    @Published private(set) var currentYaw: Float?
+    @Published private(set) var currentPitch: Float?
     /// Whether the last-seen face read as too small to enroll reliably — swaps the pose
     /// instruction for a "move closer" prompt while true.
-    private(set) var isTooFar = false
+    @Published private(set) var isTooFar = false
     /// An extreme head turn is not useful enrollment data. Keep this separate from
     /// `isTooFar`, which describes face distance rather than pose.
-    private(set) var excessiveTurn: ExcessiveTurn?
+    @Published private(set) var excessiveTurn: ExcessiveTurn?
     /// While center is uncaptured and the head is outside the center window, which way to
     /// correct — the only feedback center has, since it has no ring sector to point at.
-    private(set) var centerCorrection: CenterCorrection?
-    private(set) var enrollmentComplete = false
+    @Published private(set) var centerCorrection: CenterCorrection?
+    @Published private(set) var enrollmentComplete = false
 
     enum ExcessiveTurn: Equatable {
         case left, topLeft, up, topRight, right, bottomRight, down, bottomLeft
@@ -469,22 +470,22 @@ final class OnboardingController {
 
     /// Sectors already captured — read by EnrollmentRingView to decide which
     /// ticks are lit.
-    private(set) var capturedPoses: Set<EnrollmentPose> = []
+    @Published private(set) var capturedPoses: Set<EnrollmentPose> = []
     /// False during the opening title — text alone, centered — while the camera starts in
     /// the background. Flipping it slides the text down and fades the camera in.
-    private(set) var cameraRevealed = false
-    private var revealTask: Task<Void, Never>?
+    @Published private(set) var cameraRevealed = false
+    @Published private var revealTask: Task<Void, Never>?
 
     /// Whether pose instructions should be visible in the enroll panel —
     /// false once enrollment completes, ahead of the checkmark sequence.
-    private(set) var guideVisible = false
+    @Published private(set) var guideVisible = false
     /// Whether the camera preview should be visible — faded out as part of
     /// the camera-complete sequence.
-    private(set) var cameraPreviewVisible = true
+    @Published private(set) var cameraPreviewVisible = true
     /// Turns on a beat after `enrollmentComplete` — drives the ticks merging into a ring.
-    private(set) var completionRingVisible = false
+    @Published private(set) var completionRingVisible = false
     /// Whether the completion checkmark should be drawing/shown.
-    private(set) var showCheckmark = false
+    @Published private(set) var showCheckmark = false
 
     private struct CollectedSample {
         let embedding: [Float]
@@ -500,24 +501,24 @@ final class OnboardingController {
     }
     /// Held in memory (not persisted) until the identity has a name; in first-run setup
     /// saving additionally requires the session `finish(password:)` unlocks.
-    private var collectedSamples: [CollectedSample] = []
-    private var sampleCounts: [EnrollmentPose: Int] = [:]
+    @Published private var collectedSamples: [CollectedSample] = []
+    @Published private var sampleCounts: [EnrollmentPose: Int] = [:]
     /// The user's natural head pose, averaged from the center samples — `nil` until center
     /// is captured. Already clamped so every direction stays reachable inside the caps.
-    private var neutralPose: (yaw: Float, pitch: Float)?
+    @Published private var neutralPose: (yaw: Float, pitch: Float)?
     /// The best frame seen so far in the current best-of window.
     private struct PendingCandidate {
         var sample: CollectedSample
         let openedAt: ContinuousClock.Instant
         var frames: Int
     }
-    private var pendingCandidate: PendingCandidate?
-    private var lastCommitAt: [EnrollmentPose: ContinuousClock.Instant] = [:]
-    private var isProcessingFrame = false
+    @Published private var pendingCandidate: PendingCandidate?
+    @Published private var lastCommitAt: [EnrollmentPose: ContinuousClock.Instant] = [:]
+    @Published private var isProcessingFrame = false
     /// Reset on every committed sample; drives the stall relaxation.
-    private var lastProgressAt: ContinuousClock.Instant = .now
+    @Published private var lastProgressAt: ContinuousClock.Instant = .now
     /// Set once in `beginEnrollment()` so only the very start is held back.
-    private var captureReadyAt: ContinuousClock.Instant = .now
+    @Published private var captureReadyAt: ContinuousClock.Instant = .now
 
     private var centerCaptured: Bool { neutralPose != nil }
 
@@ -603,8 +604,8 @@ final class OnboardingController {
     // MARK: - Naming
 
     /// Bound directly by `NameStepView`; pre-filled by whichever entry point started the flow.
-    var pendingName: String = ""
-    private(set) var nameError: String?
+    @Published var pendingName: String = ""
+    @Published private(set) var nameError: String?
 
     /// Naming is the last input in an add/recapture flow, but only the
     /// halfway point of first-run setup, where the password still follows.
@@ -612,8 +613,8 @@ final class OnboardingController {
 
     // MARK: - Password
 
-    private(set) var passwordError: String?
-    private(set) var isSavingPassword = false
+    @Published private(set) var passwordError: String?
+    @Published private(set) var isSavingPassword = false
 
     init(
         isEnrollmentOnly: Bool = false,
@@ -832,7 +833,7 @@ final class OnboardingController {
         }
     }
 
-    private var hasPromptedAccessibility = false
+    @Published private var hasPromptedAccessibility = false
 
     func grantAccessibility() {
         guard !hasPromptedAccessibility else {
@@ -864,7 +865,7 @@ final class OnboardingController {
 
     /// Devices offered by the picker — refreshed when the step appears, since a camera
     /// can be plugged in after the app launched.
-    private(set) var cameraDevices: [CameraDevice] = []
+    @Published private(set) var cameraDevices: [CameraDevice] = []
 
     func refreshCameraDevices() {
         cameraDevices = CameraDeviceCatalog.availableDevices()
@@ -924,9 +925,7 @@ final class OnboardingController {
     // MARK: - Guided enrollment
 
     private func observeFrames() {
-        withObservationTracking {
-            _ = camera.currentFrame
-        } onChange: { [weak self] in
+        observeOnce([camera.$currentFrame.changes]) { [weak self] in
             Task { @MainActor [weak self] in
                 self?.observeFrames()
                 await self?.processEnrollFrame()
@@ -999,7 +998,7 @@ final class OnboardingController {
         recentPoses = []
     }
 
-    private var recentPoses: [(yaw: Float, pitch: Float)] = []
+    @Published private var recentPoses: [(yaw: Float, pitch: Float)] = []
 
     /// Per-axis median of the last few frames' angles.
     private func smoothedPose(yaw: Float, pitch: Float) -> (Float, Float) {
@@ -1017,8 +1016,8 @@ final class OnboardingController {
 
     /// Recent head poses, for measuring speed over a short baseline rather than frame to
     /// frame — Vision's per-frame angle jitter would otherwise read as motion.
-    private var poseHistory: [(yaw: Float, pitch: Float, at: ContinuousClock.Instant)] = []
-    private let speedWindow: Duration = .milliseconds(250)
+    @Published private var poseHistory: [(yaw: Float, pitch: Float, at: ContinuousClock.Instant)] = []
+    private let speedWindow: Duration = .milliseconds(1000)
     private let minimumSpeedBaseline: Duration = .milliseconds(80)
 
     /// Head angular speed in rad/s, or `nil` until there's enough history to tell.
@@ -1053,6 +1052,7 @@ final class OnboardingController {
 
         let qualityOK = result.quality.map { $0 >= qualityFloor } ?? true
         let steady = speed.map { $0 <= maxSteadySpeed } ?? false
+        Self.enrollLog.notice("frame yaw=\(yaw, privacy: .public) pitch=\(pitch, privacy: .public) speed=\(speed ?? -1, privacy: .public) quality=\(result.quality ?? -1, privacy: .public) fivePoint=\(result.alignmentTier == .fivePoint, privacy: .public) samples=\(self.sampleCounts.values.reduce(0, +), privacy: .public)")
         // Only a 5-point alignment is reliably canonical; a 2-point/padded-crop fallback
         // isn't accepted toward enrollment.
         guard qualityOK, steady, result.alignmentTier == .fivePoint, excessiveTurn == nil,

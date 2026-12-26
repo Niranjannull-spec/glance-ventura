@@ -7,6 +7,7 @@
 
 import SwiftUI
 
+@MainActor
 struct MinimalUnlockView: View {
     let media: ScanMedia
     /// Owned by the caller (not derived from `media`) so the glyph and video can be offset from each other.
@@ -28,7 +29,7 @@ struct MinimalUnlockView: View {
                 .foregroundStyle(GlanceTheme.textPrimary)
                 // The explicit `.animation` below is required: the phase change that flips
                 // `isUnlocked` isn't itself wrapped in an animation transaction.
-                .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
+                .contentTransition(.opacity)
                 .animation(
                     .smooth(duration: NotchGeometry.minimalLockAnimationDuration),
                     value: isUnlocked

@@ -13,8 +13,9 @@
 
 import SwiftUI
 
+@MainActor
 struct EnrollmentRingView: View {
-    let controller: OnboardingController
+    @ObservedObject var controller: OnboardingController
 
     private var diameter: CGFloat { OnboardingMetrics.tickRingOuterDiameter }
     private var radius: CGFloat { diameter / 2 }

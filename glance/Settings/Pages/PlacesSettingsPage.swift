@@ -11,10 +11,12 @@
 import CoreLocation
 import SwiftUI
 
+@MainActor
 struct PlacesSettingsPage: View {
-    var placesMonitor: PlacesMonitor
-    @Bindable var pocController: POCController
-    @Bindable private var settings = GlanceSettings.shared
+    @ObservedObject private var observedNotchOverlayController = NotchOverlayController.shared
+    @ObservedObject var placesMonitor: PlacesMonitor
+    @ObservedObject var pocController: POCController
+    @ObservedObject private var settings = GlanceSettings.shared
 
     @State private var isUnlocking = false
     @State private var sessionError: String?
@@ -357,6 +359,7 @@ struct PlacesSettingsPage: View {
 /// The card behind "Add current location": a pulsing location dot over a
 /// decorative map, the title, name and radius, any error, and a full-width
 /// Confirm that takes the fix and saves it.
+@MainActor
 private struct AddLocationPopup: View {
     @Binding var name: String
     @Binding var radius: PlaceRadius
@@ -385,11 +388,7 @@ private struct AddLocationPopup: View {
                         height: PopupMapBackdrop.height
                     )
                     .clipShape(
-                        UnevenRoundedRectangle(
-                            topLeadingRadius: SettingsMetrics.popupCornerRadius,
-                            topTrailingRadius: SettingsMetrics.popupCornerRadius,
-                            style: .continuous
-                        )
+                        RoundedRectangle(cornerRadius: SettingsMetrics.popupCornerRadius, style: .continuous)
                     )
                     // The background already spans the top padding above, so
                     // only the card's own padding lies between it and the edge.
@@ -482,6 +481,7 @@ private struct AddLocationPopup: View {
 /// A Maps-style "you are here" dot — blue centre, white ring, soft shadow —
 /// with a blue halo that pulses out from the middle: once as the popup
 /// appears, then every `pulseInterval` seconds while it stays up.
+@MainActor
 private struct CurrentLocationDot: View {
     /// Full size of the halo at the end of a pulse.
     private let haloSize: CGFloat = 62
@@ -490,6 +490,8 @@ private struct CurrentLocationDot: View {
     private let pulseInterval: Duration = .seconds(5)
 
     @State private var pulseCount = 0
+    @State private var haloScale: CGFloat = 0.3
+    @State private var haloOpacity: Double = 0
 
     private struct Pulse {
         var scale: CGFloat = 0.3
@@ -501,21 +503,14 @@ private struct CurrentLocationDot: View {
             Circle()
                 .fill(GlanceTheme.accent.opacity(0.34))
                 .frame(width: haloSize, height: haloSize)
-                .keyframeAnimator(initialValue: Pulse(), trigger: pulseCount) { halo, pulse in
-                    halo
-                        .scaleEffect(pulse.scale)
-                        .opacity(pulse.opacity)
-                } keyframes: { _ in
-                    // Each pulse restarts from the dot's centre: it blooms in
-                    // quickly, then keeps spreading as it fades away.
-                    KeyframeTrack(\.scale) {
-                        MoveKeyframe(0.3)
-                        CubicKeyframe(1, duration: 1.6)
-                    }
-                    KeyframeTrack(\.opacity) {
-                        MoveKeyframe(0)
-                        LinearKeyframe(1, duration: 0.25)
-                        CubicKeyframe(0, duration: 1.35)
+                .scaleEffect(haloScale)
+                .opacity(haloOpacity)
+                .onChange(of: pulseCount) {
+                    haloScale = 0.3
+                    haloOpacity = 1
+                    withAnimation(.easeOut(duration: 1.6)) {
+                        haloScale = 1
+                        haloOpacity = 0
                     }
                 }
 
@@ -543,6 +538,7 @@ private struct CurrentLocationDot: View {
 /// A made-up street map, drawn as faint outlines, behind the popup's location
 /// dot — decoration only, not where the Mac actually is. Hollow roads and a
 /// river over a slightly turned grid of side streets, with two dashed parks.
+@MainActor
 private struct PopupMapBackdrop: View {
     /// From the card's top edge to just past the title.
     static let height: CGFloat = 138

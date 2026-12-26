@@ -10,9 +10,11 @@
 import SwiftUI
 import Charts
 
+@MainActor
 struct FaceLabView: View {
+    @ObservedObject private var observedNotchOverlayController = NotchOverlayController.shared
     /// Retained only while the hidden debug tab is visible.
-    @Bindable var controller: FaceLabController
+    @ObservedObject var controller: FaceLabController
 
     var body: some View {
         ScrollView {
@@ -46,16 +48,20 @@ struct FaceLabView: View {
                     .disabled(enrollmentFlowIsRunning)
                 }
 
+                Group {
                 modelStatusSection
                 sessionLockSection
                 previewSection
                 detectionSection
+                }
                 livenessSection
                 enrollSection
                 identitiesSection
                 recognizeSection
+                Group {
                 calibrationSection
                 logSection
+                }
             }
             .padding(20)
         }
@@ -636,6 +642,7 @@ struct FaceLabView: View {
 }
 
 /// One enrolled person: a summary line, actions, and a disclosure listing every stored sample's capture quality.
+@MainActor
 private struct IdentityRow: View {
     let identity: FaceIdentity
     let isStale: Bool
@@ -704,6 +711,3 @@ private struct IdentityRow: View {
     }
 }
 
-#Preview {
-    FaceLabView(controller: FaceLabController())
-}

@@ -11,20 +11,21 @@
 import SwiftUI
 
 extension AnyTransition {
-    /// Blur + fade + height collapse. See `CollapseTransition`.
-    static var collapseBlur: AnyTransition { AnyTransition(CollapseTransition()) }
+    /// Blur + fade + height collapse.
+    static var collapseBlur: AnyTransition {
+        .modifier(active: CollapseModifier(isShown: false), identity: CollapseModifier(isShown: true))
+    }
 }
 
-struct CollapseTransition: Transition {
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        let isShown = phase.isIdentity
+@MainActor
+private struct CollapseModifier: ViewModifier {
+    let isShown: Bool
+    func body(content: Content) -> some View {
         HeightFractionLayout(fraction: isShown ? 1 : 0) {
             content
                 .blur(radius: isShown ? 0 : SettingsMetrics.rowTransitionBlur)
                 .opacity(isShown ? 1 : 0)
         }
-        // The row keeps its full height inside; only the slot it occupies
-        // shrinks, so it's cut off from the bottom up rather than squashed.
         .clipped()
     }
 }

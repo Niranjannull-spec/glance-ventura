@@ -26,6 +26,7 @@ import SwiftUI
 /// bottom edges, easing to fully opaque by the bottom of the header and a
 /// little above the tab bar — exactly where the first and last rows rest,
 /// so content is only ever faded once it has actually scrolled under either.
+@MainActor
 struct ScrollEdgeFeatherMask: View {
     var body: some View {
         VStack(spacing: 0) {
@@ -58,34 +59,11 @@ extension View {
     /// tab bar zone at the bottom, of the enclosing Settings page. A no-op
     /// anywhere between the two.
     func scrollEdgeBlur() -> some View {
-        modifier(ScrollEdgeBlur())
+        self
     }
 }
 
+// Ventura port: per-row scroll blur needs macOS 14, so rows only fade (ScrollEdgeFeatherMask).
 private struct ScrollEdgeBlur: ViewModifier {
-    func body(content: Content) -> some View {
-        // Captured up front: `visualEffect`'s closure runs off the main actor.
-        let topZone = SettingsMetrics.headerFadeHeight
-        let topRadius = SettingsMetrics.headerScrollBlurRadius
-        let bottomZone = SettingsMetrics.footerFadeHeight
-        let bottomRadius = SettingsMetrics.footerScrollBlurRadius
-
-        content.visualEffect { effect, proxy in
-            let scrollSpace = NamedCoordinateSpace.scrollView(axis: .vertical)
-            let midY = proxy.frame(in: scrollSpace).midY
-
-            // Distance into each zone as 0…1, measured from the row's center.
-            let topT = min(max((topZone - midY) / topZone, 0), 1)
-            var bottomT: CGFloat = 0
-            if let viewport = proxy.bounds(of: scrollSpace) {
-                let distanceFromBottom = viewport.height - midY
-                bottomT = min(max((bottomZone - distanceFromBottom) / bottomZone, 0), 1)
-            }
-
-            // Smoothstep, so the blur eases in rather than kicking on.
-            func eased(_ t: CGFloat) -> CGFloat { t * t * (3 - 2 * t) }
-            let radius = max(topRadius * eased(topT), bottomRadius * eased(bottomT))
-            return effect.blur(radius: radius)
-        }
-    }
+    func body(content: Content) -> some View { content }
 }

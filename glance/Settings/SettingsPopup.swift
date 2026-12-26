@@ -66,6 +66,7 @@ extension View {
 }
 
 /// Drawn by `SettingsWindowView` over the (faded-out) window content.
+@MainActor
 struct SettingsPopupHost: View {
     let popup: SettingsPopupContent?
 
@@ -79,7 +80,7 @@ struct SettingsPopupHost: View {
                     .onTapGesture(perform: popup.dismiss)
 
                 card(popup)
-                    .transition(PopupCardTransition())
+                    .transition(.modifier(active: PopupCardModifier(isShown: false), identity: PopupCardModifier(isShown: true)))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -115,11 +116,12 @@ struct SettingsPopupHost: View {
 
 /// The card scales up from slightly smaller while sharpening from a blur and
 /// fading in — and reverses all three on the way out.
-private struct PopupCardTransition: Transition {
-    func body(content: Content, phase: TransitionPhase) -> some View {
+private struct PopupCardModifier: ViewModifier {
+    let isShown: Bool
+    func body(content: Content) -> some View {
         content
-            .scaleEffect(phase.isIdentity ? 1 : SettingsMetrics.popupInitialScale)
-            .blur(radius: phase.isIdentity ? 0 : SettingsMetrics.popupEntranceBlur)
-            .opacity(phase.isIdentity ? 1 : 0)
+            .scaleEffect(isShown ? 1 : SettingsMetrics.popupInitialScale)
+            .blur(radius: isShown ? 0 : SettingsMetrics.popupEntranceBlur)
+            .opacity(isShown ? 1 : 0)
     }
 }

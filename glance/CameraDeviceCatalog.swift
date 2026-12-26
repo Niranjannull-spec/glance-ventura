@@ -9,7 +9,7 @@ import AVFoundation
 import AppKit
 
 /// `nonisolated` so `loadAvailableDevices()` can build these off the main actor.
-nonisolated struct CameraDevice: Identifiable, Hashable, Sendable {
+struct CameraDevice: Identifiable, Hashable, Sendable {
     let id: String // AVCaptureDevice.uniqueID
     let name: String
     /// An iPhone used as a webcam — usable in Settings and Face Lab, but never on the lock screen (see `isUsable`).
@@ -39,12 +39,12 @@ enum CameraDeviceCatalog {
 
     nonisolated private static func discoverDevices() -> [CameraDevice] {
         let discovery = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
+            deviceTypes: [.builtInWideAngleCamera, .externalUnknown],
             mediaType: .video,
             position: .unspecified
         )
         return discovery.devices.map {
-            CameraDevice(id: $0.uniqueID, name: $0.localizedName, isContinuityCamera: $0.deviceType == .continuityCamera)
+            CameraDevice(id: $0.uniqueID, name: $0.localizedName, isContinuityCamera: $0.isContinuityCamera)
         }
     }
 
@@ -67,7 +67,7 @@ enum CameraDeviceCatalog {
     /// already unlocked some other way.
     nonisolated static func isUsable(_ device: AVCaptureDevice) -> Bool {
         guard device.isConnected, !device.isSuspended else { return false }
-        if device.deviceType == .continuityCamera, LockMonitor.isScreenActuallyLocked() {
+        if device.isContinuityCamera, LockMonitor.isScreenActuallyLocked() {
             return false
         }
         return true
@@ -75,6 +75,7 @@ enum CameraDeviceCatalog {
 
     /// The device to open for capture. Discovers off the main thread first so a camera plugged in since the last
     /// discovery (or one that re-enumerated after wake) is found, and `lastKnownDevices` stays current.
+    @MainActor
     static func resolveDeviceForCapture() async -> AVCaptureDevice? {
         let devices = await loadAvailableDevices()
         return resolvedDevice(among: devices.map(\.id))
@@ -83,6 +84,7 @@ enum CameraDeviceCatalog {
     /// Display-specific override, then flat default, then the best usable camera. A preference pointing at a camera that
     /// can't deliver frames right now (lid closed, iPhone out of range, webcam unplugged) falls through rather than
     /// opening a dead device.
+    @MainActor
     static func resolvedDevice(among discoveredIDs: [String]? = nil) -> AVCaptureDevice? {
         let settings = GlanceSettings.shared
         let onBuiltInDisplay = isUsingBuiltInDisplay()
@@ -118,8 +120,8 @@ enum CameraDeviceCatalog {
             candidates.first { $0.deviceType == type }
         }
         let builtIn = first(.builtInWideAngleCamera)
-        let external = first(.external)
-        let continuity = first(.continuityCamera)
+        let external = candidates.first { $0.deviceType == .externalUnknown && !$0.isContinuityCamera }
+        let continuity = candidates.first { $0.isContinuityCamera }
         let ordered = onBuiltInDisplay ? [builtIn, external, continuity] : [external, builtIn, continuity]
         return ordered.lazy.compactMap { $0 }.first ?? candidates.first
     }

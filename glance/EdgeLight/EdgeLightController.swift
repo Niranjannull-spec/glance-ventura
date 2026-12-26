@@ -209,10 +209,7 @@ private final class EdgeGlowView: NSView {
         layer.contents = image
         if headroom > 1 {
             if #available(macOS 26.0, *) {
-                layer.preferredDynamicRange = .high
-                layer.contentsHeadroom = headroom
             } else {
-                layer.wantsExtendedDynamicRangeContent = true
             }
         }
     }

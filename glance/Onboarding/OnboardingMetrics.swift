@@ -333,6 +333,7 @@ extension View {
     /// All four content-edge insets for a step view, sized to whichever silhouette the
     /// panel is currently wearing. Reads style from the environment so every step view
     /// stays a plain `(controller) -> View`.
+    @MainActor
     func onboardingContentPadding() -> some View {
         modifier(OnboardingContentPadding())
     }
@@ -340,11 +341,13 @@ extension View {
     /// Just the left/right insets — for steps (like `.complete`) that use
     /// their own top/bottom spacing instead of the standard title/content
     /// insets.
+    @MainActor
     func onboardingContentHorizontalPadding() -> some View {
         modifier(OnboardingContentHorizontalPadding())
     }
 }
 
+@MainActor
 private struct OnboardingContentHorizontalPadding: ViewModifier {
     @Environment(\.notchPanelStyle) private var style
 
@@ -355,6 +358,7 @@ private struct OnboardingContentHorizontalPadding: ViewModifier {
     }
 }
 
+@MainActor
 private struct OnboardingContentPadding: ViewModifier {
     @Environment(\.notchPanelStyle) private var style
 

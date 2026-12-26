@@ -14,6 +14,7 @@
 
 import SwiftUI
 
+@MainActor
 struct SettingsTabBar: View {
     let tabs: [SettingsTab]
     let current: SettingsTab
@@ -185,6 +186,7 @@ private struct TabBarLayout: Layout {
 /// width (so the item and the pill grow with it), and reads as sliding out
 /// of the icon beside it — fading, unblurring, and feathered at its
 /// trailing edge where it's still cut off.
+@MainActor
 private struct TabTitleReveal: View {
     let title: String
     let amount: CGFloat
@@ -238,6 +240,7 @@ private struct RevealWidthLayout: Layout {
 }
 
 /// A tab's bare glyph — an SF Symbol or template asset, no badge behind it.
+@MainActor
 private struct SettingsTabGlyph: View {
     let icon: SettingsTabIcon
 

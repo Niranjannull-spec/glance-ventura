@@ -26,8 +26,10 @@ private struct InteractivePanelFramePreferenceKey: PreferenceKey {
     }
 }
 
+@MainActor
 struct NotchOverlayView: View {
-    let controller: NotchOverlayController
+    @ObservedObject private var observedGlanceSettings = GlanceSettings.shared
+    @ObservedObject var controller: NotchOverlayController
 
     @State private var isHovering = false
 
@@ -320,7 +322,7 @@ struct NotchOverlayView: View {
             .offset(y: contentEntryOffset)
             // Scan content only (not onboarding): on open, it gets a more damped spring
             // than the panel so the lock icon and video settle without bouncing.
-            .transaction(value: visualIsExpanded) { transaction in
+            .transaction { transaction in
                 guard onboardingController == nil, visualIsExpanded, transaction.animation != nil else { return }
                 transaction.animation = .spring(
                     response: NotchGeometry.openSpringResponse,

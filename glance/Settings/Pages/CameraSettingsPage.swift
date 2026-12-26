@@ -5,14 +5,16 @@
 
 import SwiftUI
 
+@MainActor
 struct CameraSettingsPage: View {
-    @Bindable var pocController: POCController
+    @ObservedObject private var observedNotchOverlayController = NotchOverlayController.shared
+    @ObservedObject var pocController: POCController
     /// Seeded from the last discovery, then refreshed off the main thread in
     /// `.task` — a discovery (and an `AVCaptureSession`) built in a `@State`
     /// initializer runs synchronously every time this view is constructed,
     /// which stalled the swipe onto this page.
     @State private var devices: [CameraDevice] = CameraDeviceCatalog.lastKnownDevices
-    @Bindable private var settings = GlanceSettings.shared
+    @ObservedObject private var settings = GlanceSettings.shared
     /// Created on first "Show preview", not up front — see `devices`.
     @State private var previewCamera: CameraManager?
     @State private var isPreviewShown = false

@@ -10,6 +10,7 @@ import SwiftUI
 import AVFoundation
 import AppKit
 
+@MainActor
 struct LoopingVideoView: NSViewRepresentable {
     let resourceName: String
     var pauseBetweenLoops: TimeInterval = 2.0

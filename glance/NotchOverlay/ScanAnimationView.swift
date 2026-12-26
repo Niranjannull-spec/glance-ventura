@@ -31,6 +31,7 @@ enum ScanMedia: Equatable {
 /// `depthProgress` here (springs included) and re-renders every frame, which hands
 /// each in-between value to the representable's `updateNSView`. A representable
 /// conforming to `Animatable` itself only ever received the end value.
+@MainActor
 struct DepthScanAnimationView: View, Animatable {
     let media: ScanMedia
     var depthProgress: CGFloat
@@ -45,6 +46,7 @@ struct DepthScanAnimationView: View, Animatable {
     }
 }
 
+@MainActor
 struct ScanAnimationView: NSViewRepresentable {
     let media: ScanMedia
     /// 0 is flat; 1 is fully tilted back — bottom edge pushed away in depth, faded and

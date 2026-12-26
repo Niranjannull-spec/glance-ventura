@@ -19,6 +19,7 @@ private struct CheckmarkShape: Shape {
     }
 }
 
+@MainActor
 struct AnimatedCheckmark: View {
     var color: Color = GlanceTheme.accent
     var lineWidth: CGFloat = 6

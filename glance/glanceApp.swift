@@ -41,11 +41,10 @@ struct glanceApp: App {
         .defaultSize(SettingsMetrics.windowSize)
         .windowStyle(.hiddenTitleBar)
         .defaultPosition(.center)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
     /// Owns the long-lived controllers so every Settings page and the menu bar's session row share the same instances instead of
     /// each spinning up its own camera/lock-monitor (see AppEnvironment.swift). Lives here rather than as `@State` because
@@ -201,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     /// Plain mark normally; struck through while the session is locked (Glance is off); a red dot (bottom right) while
     /// Camera/Accessibility is missing. A missing permission also gets a tooltip and a menu row.
+    @MainActor
     private func updateStatusItemForPermissions() {
         guard let statusItem else { return }
         let missing = environment.permissionMonitor.missing
@@ -346,6 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     /// First-run gate: onboarding lives entirely in the notch, so this stays accessory. Called once at launch if onboarding
     /// isn't done, and again from `revealSettingsWindow()` if the user reaches Settings mid-flow. Closing any main window here
     /// is defense in depth against SwiftUI's `.suppressed` scene timing not being guaranteed.
+    @MainActor
     private func presentOnboardingGate() {
         for window in NSApp.windows where window.canBecomeMain {
             window.close()
@@ -363,6 +364,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     /// One-time catch-up for users who completed onboarding before the security-notice step
     /// existed
+    @MainActor
     private func presentPostUpdateSecurityNotice() {
         for window in NSApp.windows where window.canBecomeMain {
             window.close()
@@ -384,6 +386,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     /// Reachable from launch (onboarding already done) or from first-run completion — `hasStartedUpdater` collapses both into "exactly once."
+    @MainActor
     private func startUpdaterIfNeeded() {
         guard !hasStartedUpdater else { return }
         hasStartedUpdater = true
@@ -409,6 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     /// "Glance is on/off" is the status; the row below it is the verb. Phrased as on/off rather than "session locked/unlocked"
     /// because that's what people actually notice (it stops/starts working). Reads `SecureCredentialManager` directly —
     /// the source of truth — since some unlock paths bypass `POCController` and leave its flag stale.
+    @MainActor
     private func updateSessionMenuItem() {
         let isOn = SecureCredentialManager.isSessionUnlocked
         let isPaused = isOn && !environment.placesMonitor.allowsUnlock
@@ -484,6 +488,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     /// Same arrow / crossed-out arrow as the menu bar badge. `nil` while Places is off — the tile hides. Titles are short:
     /// each tile is only ~100 pt wide.
+    @MainActor
     private static func placesMenuPresentation(for gate: PlacesGate) -> StatusTilesView.PlacesTile? {
         switch gate {
         case .notRequired: return nil
@@ -502,6 +507,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     /// Restores the Dock icon before bringing the window forward — doing it after the window is already key can leave the icon
     /// out of sync. During onboarding this only ensures the notch flow is up; it doesn't open Settings or show a Dock icon.
+    @MainActor
     private func revealSettingsWindow() {
         if isBlockedByPostUpdateNotice {
             presentPostUpdateSecurityNotice()

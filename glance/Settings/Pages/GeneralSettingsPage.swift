@@ -6,11 +6,13 @@
 import OSLog
 import SwiftUI
 
+@MainActor
 struct GeneralSettingsPage: View {
-    @Bindable var coordinator: FaceUnlockCoordinator
-    @Bindable var pocController: POCController
-    var permissionMonitor: PermissionMonitor
-    @Bindable private var settings = GlanceSettings.shared
+    @ObservedObject private var observedNotchOverlayController = NotchOverlayController.shared
+    @ObservedObject var coordinator: FaceUnlockCoordinator
+    @ObservedObject var pocController: POCController
+    @ObservedObject var permissionMonitor: PermissionMonitor
+    @ObservedObject private var settings = GlanceSettings.shared
 
     @State private var launchAtLoginEnabled = LaunchAtLogin.isEnabled
     @State private var launchAtLoginError: String?
